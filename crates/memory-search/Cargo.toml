@@ -1,0 +1,11 @@
+[package]
+name = "memory-search"
+description = "Literal FTS5 query construction, ranking policy and paging"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

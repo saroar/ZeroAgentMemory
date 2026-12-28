@@ -1,0 +1,16 @@
+# Build output
+/target/
+
+# Private runtime files
+/.zeroagentmemory/
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+
+.DS_Store

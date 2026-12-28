@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/memory-core", "crates/memory-search", "crates/memory-security", "crates/memory-storage", "crates/memory-mcp", "crates/memory-cli", "crates/windows-private"]
+
+[workspace.package]
+version = "0.1.0-rc.2"
+edition = "2024"
+rust-version = "1.101"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+memory-core = { path = "crates/memory-core", version = "=0.1.0-rc.2" }
+memory-search = { path = "crates/memory-search", version = "=0.1.0-rc.2" }
+memory-security = { path = "crates/memory-security", version = "=0.1.0-rc.2" }
+memory-storage = { path = "crates/memory-storage", version = "=0.1.0-rc.2" }
+memory-mcp = { path = "crates/memory-mcp", version = "=0.1.0-rc.2" }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"

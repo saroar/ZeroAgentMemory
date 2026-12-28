@@ -1,0 +1,117 @@
+name: Check local memory
+
+"on":
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: X64, host: x86_64-unknown-linux-gnu}
+          - {os: ubuntu-24.04-arm, arch: ARM64, host: aarch64-unknown-linux-gnu}
+          - {os: macos-15, arch: ARM64, host: aarch64-apple-darwin}
+          - {os: macos-15-intel, arch: X64, host: x86_64-apple-darwin}
+          - {os: windows-2025, arch: X64, host: x86_64-pc-windows-msvc}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      EXPECTED_ARCH: ${{ matrix.arch }}
+      EXPECTED_HOST: ${{ matrix.host }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify native host and fetch locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$RUNNER_ARCH" = "$EXPECTED_ARCH"
+          rustup show active-toolchain
+          rustc -vV
+          host="$(rustc -vV | tr -d '\r' | sed -n 's/^host: //p')"
+          test "$host" = "$EXPECTED_HOST"
+          cargo fetch --locked
+          printf 'Native host %s on %s at %s\n' "$host" "$RUNNER_ARCH" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run native workspace and operator tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in scripts/*.sh; do bash -n "$script"; done
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            source scripts/ci-windows.sh
+          else
+            python3 -c 'import tomllib'
+            TMPDIR="$(mktemp -d /tmp/zam.XXXXXXXX)"
+            export TMPDIR
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            ./scripts/debug.sh --check
+          else
+            ./scripts/release.sh | tee "$RUNNER_TEMP/native-result.txt"
+            grep '^SHA-256: ' "$RUNNER_TEMP/native-result.txt" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Check Windows executables from native PowerShell
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $profiles = @('debug')
+          if ($env:GITHUB_EVENT_NAME -ne 'pull_request') { $profiles += 'release' }
+          foreach ($profileName in $profiles) {
+            $exe = Join-Path $PWD "target/x86_64-pc-windows-msvc/$profileName/zeroagentmemory.exe"
+            if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Missing $profileName MSVC CLI" }
+            & $exe --version
+            if ($LASTEXITCODE -ne 0) { throw "Native $profileName executable failed" }
+          }
+      - name: Qualify static musl builds without network access during probes
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup target add "${EXPECTED_HOST%-gnu}-musl"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends musl-tools
+          bash scripts/ci-linux.sh
+
+  supply-chain:
+    name: Dependency audit and distribution notices
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned audit tools
+        run: |
+          cargo install --locked --version '=0.22.1' cargo-audit
+          cargo install --locked --version '=0.22.3' cargo-deny
+      - name: Check advisories, bans, licenses and sources
+        run: |
+          cargo fetch --locked
+          cargo audit -D warnings
+          cargo deny --locked check
+      - name: Verify the source inventory twice
+        run: |
+          python3 -B scripts/notices.py "$RUNNER_TEMP/notices"
+          python3 -B scripts/notices.py --check "$RUNNER_TEMP/notices"
+      - name: Assemble and verify the source archive
+        run: |
+          python3 -B scripts/test_package.py
+          python3 -B scripts/package.py --out "$RUNNER_TEMP/dist"

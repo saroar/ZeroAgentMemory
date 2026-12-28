@@ -1,0 +1,22 @@
+[package]
+name = "memory-security"
+description = "Sensitive-data checks for memory drafts with value-free findings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+memory-core.workspace = true
+regex = { version = "=1.13.2", default-features = false, features = [
+    "std",
+    "perf-backtrack",
+    "perf-dfa",
+    "perf-onepass",
+    "unicode-case",
+    "unicode-perl",
+] }
+
+[lints]
+workspace = true
