@@ -12,7 +12,7 @@ Open [native runs on main](https://github.com/saroar/ZeroAgentMemory/actions/wor
 | Linux ARM64 | `ubuntu-24.04-arm` | The same checks on an ARM64 host |
 | Intel Mac | `macos-15-intel` | Native x86-64 build, permissions, CLI and stdio probes with networking denied |
 | Apple Silicon Mac | `macos-15` | Native ARM64 build and the same macOS probes |
-| Windows x86-64 | `windows-2025` | MSVC build, local NTFS permissions, file identity, transfers and PowerShell launch checks |
+| Windows x86-64 | `windows-2025` | MSVC build, NTFS permissions, file identity, transfers, PowerShell launch and offline checks on main |
 
 Local Apple Silicon testing also covered disk exhaustion on APFS. The locally tested Apple Silicon executable has an ad hoc signature. Developer ID signing and notarization are separate steps. On Windows, check the account and network conditions in the job log and follow [Windows qualification](#windows-qualification) for additional coverage.
 
@@ -20,13 +20,21 @@ On Linux, use a non-root account and a private directory on a local disk such as
 
 ## GitHub Actions qualification
 
-Use **Check local memory** on the exact commit being considered. A push to main or a manual run executes [the CI workflow](.github/workflows/ci.yml) on hosted x64 and ARM64 Ubuntu, Intel and Apple Silicon macOS, and x64 Windows. Each job checks the revision, runner architecture and Rust host triple before running the native release script. Pull requests run the debug checks. The workflow never publishes a package.
+Use **Check local memory** on the exact commit being considered. A push to main or a manual run executes [the CI workflow](.github/workflows/ci.yml) on hosted x64 and ARM64 Ubuntu, Intel and Apple Silicon macOS, and x64 Windows. Each job checks the revision, runner architecture and Rust host triple before running the native release script. Pull requests run the debug checks. The workflow never publishes a package. After all native and dependency jobs pass on the upstream main branch, a separate job signs [build provenance](#verify-build-provenance) with GitHub Actions.
 
 Inspect each job and its log. Record the run URL, commit, OS image version, host triple, test totals and release digest. A missing, cancelled or skipped job leaves that platform unverified. A later commit needs its own run. The separate dependency audit and [CodeQL checks](.github/workflows/codeql.yml) also need successful results. Review [CodeQL runs on main](https://github.com/saroar/ZeroAgentMemory/actions/workflows/codeql.yml?query=branch%3Amain) for the commit you are testing. A successful scan can still find problems. Before distribution, a maintainer with access to security alerts should check the findings on main and record the result with the analyzed commit.
 
-The Ubuntu jobs also install the musl compiler tools in their temporary runners and execute the static distribution builds. The static CLI probes run as the runner user inside a new network namespace. The Python probes only report network blocking that they apply themselves. Verify the surrounding isolation step in the job log. A hosted Windows run covers only its reported account and network configuration. Use the independent checks below for the other Windows cases.
+The Ubuntu jobs also install the musl compiler tools in their temporary runners and execute the static distribution builds. The static CLI probes run as the runner user inside a new network namespace. The Python probes only report network blocking that they apply themselves. Verify the surrounding isolation step in the job log. Check the separate Windows step described below for evidence of offline operation.
 
 ## Windows qualification
+
+### Hosted checks
+
+On pushes and manual runs of the upstream main branch, look for **Exercise Windows offline as administrator and standard user**. This additional step runs on a disposable GitHub-hosted machine. It does not run on pull requests, forks or developer machines. The [Windows test script](scripts/ci-windows-offline.ps1) checks the staged executable against the release digest and applies inbound and outbound firewall blocks to that executable and the Python test interpreter. The script enables any inactive firewall profiles on the disposable runner. It leaves them enabled and checks all three profiles. It removes the program rules after a successful test and process check. If a probe fails, the blocks remain until GitHub discards the machine. The runner retains network access.
+
+The test connects to the GitHub API address on TCP port 443 before and after the block. Under both accounts, the interpreter must receive Windows access denied (10013) while the block is active. A timeout fails the check. Look for the account labels and the control results around the parser, recovery and private-file probes. The Python summaries report only blocks applied by Python itself. These tests demonstrate operation under an external program block. They cannot establish that the process never attempts network access.
+
+### Independent checks
 
 Use a disposable, unprivileged x64 Windows account on local NTFS. Install Git Bash, the Rust MSVC toolchain selected by this repository, Visual Studio C++ Build Tools, a Windows SDK and native Python 3.11 or later. Windows PowerShell is used for independent permission checks. Keep the checkout and temporary directory outside synchronized folders. Use LF checkout settings from [the repository attributes](.gitattributes).
 
@@ -60,6 +68,22 @@ For a first trial, continue with [Connect an AI agent](README.md#connect-an-ai-a
 For platform verification, record the OS build and processor, the Rust host triple, test totals and any exclusions. Check a normal account, an elevated account, a directory with an extra inherited grant and a shared file. Test a junction, a hard link, sidecar access, named streams on files and directories, long retirement paths, two simultaneous clients, a blocked restore and recovery after interruption. A refusal must preserve the store and existing outputs. Repeat under a network block applied by the test environment. The Windows probes report whether they apply a network block themselves.
 
 After all checks pass, run `./scripts/release.sh` and retain the digest. Verify the signed `zeroagentmemory.exe` with `Get-AuthenticodeSignature` and `Get-FileHash -Algorithm SHA256` in PowerShell. Repeat the runtime checks on the signed bytes in a fresh directory. Confirm the publisher identity separately. A PE header check alone cannot distinguish the MSVC and GNU toolchains.
+
+## Verify build provenance
+
+The workflow signs digests without uploading the ZIP or the executables. Check out the full commit from the qualification run and recreate the source ZIP using [the assembly instructions](#assemble-from-reviewed-inputs), or obtain the matching ZIP from a maintainer. Compare it with the SHA-256 printed by the signing job. Different compression libraries can change the bytes.
+
+Set `archive` to the ZIP path and `commit` to the full commit hash. Use the GitHub CLI to check the signed statement against the expected repository, workflow, branch and commit.
+
+```sh
+gh attestation verify "$archive" --repo saroar/ZeroAgentMemory \
+  --signer-workflow saroar/ZeroAgentMemory/.github/workflows/ci.yml \
+  --source-ref refs/heads/main --source-digest "$commit" --deny-self-hosted-runners
+```
+
+GitHub’s automatically generated branch download has different contents from the ZIP made by [the packager](scripts/package.py).
+
+The signing job checks ten SHA-256 values covering the source ZIP, five host executables, two static Linux executables and their two packages. The signed statement ties these digests to the workflow. It does not grant macOS Developer ID trust, Windows Authenticode trust or release approval. Signing an executable later changes its digest and requires fresh verification.
 
 ## Check a package locally
 

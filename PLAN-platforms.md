@@ -14,6 +14,13 @@ Preserve the local SQLite store, CLI and MCP contract while adding native Window
 - [ ] Complete the [Windows checks](RELEASE.md#windows-qualification) under both elevated and standard accounts and an external network block. Repeat on the signed binary.
 - [x] Prepare local candidate packaging, document residual risks and distinguish cross builds from runtime tests. Verify each delivered archive against the separate checksum and verification records.
 
+## Release evidence
+
+- [ ] Verify native Windows with network access blocked for the CLI and an independent connectivity check. Exercise both a standard account and the hosted administrator with synthetic data.
+- [ ] Recheck data isolation, recovery, dependency policy and the reviewed source inventory. Separate repeatable technical checks from independent assessment.
+- [ ] Verify signing prerequisites and record signatures and provenance against the tested digests. Keep publisher credentials outside the checkout.
+- [ ] Confirm the final commit, job results and remaining distribution gates.
+
 ## Hosted qualification
 
 Run the debug and release scripts on GitHub Actions for both Linux architectures, both macOS architectures and Windows x64. Verify the native compiler, runner CPU, filesystem and executable, and retain the commit and job evidence. Keep CI read-only to the repository. Test only synthetic data. Report failed and unavailable checks separately. Keep signing and publication separate.

@@ -38,5 +38,9 @@ for probe in properties recovery permissions; do
 done
 python3 -B "$root/scripts/package.py" --target "$target" --binary "$binary" \
   --sha256 "$digest" --out "$TMPDIR/verified"
+archives=("$TMPDIR"/verified/*.zip)
+[[ ${#archives[@]} == 1 && -f "${archives[0]}" ]]
+zip_digest="$(sha256sum "${archives[0]}" | cut -d ' ' -f1)"
+printf 'musl_%s=%s\narchive_%s=%s\n' "$RUNNER_ARCH" "$digest" "$RUNNER_ARCH" "$zip_digest" >> "$GITHUB_OUTPUT"
 printf '\nStatic %s passed network-isolated probes. SHA-256 %s\n' \
   "$target" "$digest" >> "$GITHUB_STEP_SUMMARY"

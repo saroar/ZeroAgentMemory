@@ -16,6 +16,17 @@ concurrency:
 jobs:
   verify:
     name: Verify on ${{ matrix.os }}
+    # Each matrix host sets only its own output names.
+    outputs:
+      x86_64_unknown_linux_gnu: ${{ steps.native.outputs.x86_64_unknown_linux_gnu }}
+      aarch64_unknown_linux_gnu: ${{ steps.native.outputs.aarch64_unknown_linux_gnu }}
+      x86_64_apple_darwin: ${{ steps.native.outputs.x86_64_apple_darwin }}
+      aarch64_apple_darwin: ${{ steps.native.outputs.aarch64_apple_darwin }}
+      x86_64_pc_windows_msvc: ${{ steps.native.outputs.x86_64_pc_windows_msvc }}
+      musl_X64: ${{ steps.static.outputs.musl_X64 }}
+      musl_ARM64: ${{ steps.static.outputs.musl_ARM64 }}
+      archive_X64: ${{ steps.static.outputs.archive_X64 }}
+      archive_ARM64: ${{ steps.static.outputs.archive_ARM64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +49,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Parse the Windows qualification scripts
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($script in Get-ChildItem -Path scripts/ci-windows-*.ps1) {
+            $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$errors)
+            if ($errors) { throw ($errors -join [Environment]::NewLine) }
+          }
       - name: Verify native host and fetch locked dependencies
         shell: bash
         run: |
@@ -51,6 +71,7 @@ jobs:
           cargo fetch --locked
           printf 'Native host %s on %s at %s\n' "$host" "$RUNNER_ARCH" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Run native workspace and operator tests
+        id: native
         shell: bash
         run: |
           set -euo pipefail
@@ -67,6 +88,9 @@ jobs:
           else
             ./scripts/release.sh | tee "$RUNNER_TEMP/native-result.txt"
             grep '^SHA-256: ' "$RUNNER_TEMP/native-result.txt" >> "$GITHUB_STEP_SUMMARY"
+            digest="$(tr -d '\r' < "$RUNNER_TEMP/native-result.txt" | sed -n 's/^SHA-256: //p')"
+            [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s=%s\n' "${EXPECTED_HOST//-/_}" "$digest" >> "$GITHUB_OUTPUT"
           fi
       - name: Check Windows executables from native PowerShell
         if: runner.os == 'Windows'
@@ -80,7 +104,15 @@ jobs:
             & $exe --version
             if ($LASTEXITCODE -ne 0) { throw "Native $profileName executable failed" }
           }
+      - name: Exercise Windows offline as administrator and standard user
+        if: >-
+          runner.os == 'Windows' && github.repository == 'saroar/ZeroAgentMemory' &&
+          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: powershell
+        run: |
+          & "$env:GITHUB_WORKSPACE\scripts\ci-windows-offline.ps1"
       - name: Qualify static musl builds without network access during probes
+        id: static
         if: runner.os == 'Linux' && github.event_name != 'pull_request'
         shell: bash
         run: |
@@ -94,6 +126,9 @@ jobs:
     name: Dependency audit and distribution notices
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    outputs:
+      source: ${{ steps.package.outputs.source }}
+      filename: ${{ steps.package.outputs.filename }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,6 +147,58 @@ jobs:
           python3 -B scripts/notices.py "$RUNNER_TEMP/notices"
           python3 -B scripts/notices.py --check "$RUNNER_TEMP/notices"
       - name: Assemble and verify the source archive
+        id: package
         run: |
           python3 -B scripts/test_package.py
           python3 -B scripts/package.py --out "$RUNNER_TEMP/dist"
+          files=("$RUNNER_TEMP"/dist/*-source.zip)
+          [[ ${#files[@]} == 1 && -f "${files[0]}" ]]
+          printf 'source=%s\nfilename=%s\n' "$(sha256sum "${files[0]}" | cut -d ' ' -f1)" "${files[0]##*/}" >> "$GITHUB_OUTPUT"
+
+  provenance:
+    name: Sign verified build provenance
+    needs: [verify, supply-chain]
+    if: >-
+      github.repository == 'saroar/ZeroAgentMemory' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      # No checkout or product code in the job with signing permissions.
+      - name: Require all ten SHA-256 digests
+        env:
+          NATIVE: ${{ toJSON(needs.verify.outputs) }}
+          SOURCE: ${{ needs.supply-chain.outputs.source }}
+          FILENAME: ${{ needs.supply-chain.outputs.filename }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re
+          filename = os.environ["FILENAME"]
+          if not re.fullmatch(r"ZeroAgentMemory-[0-9][A-Za-z0-9.+-]*-source[.]zip", filename):
+              raise SystemExit("Unexpected source archive name")
+          values = json.loads(os.environ["NATIVE"])
+          files = {filename: os.environ["SOURCE"]}
+          for target in ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
+                         "x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64-pc-windows-msvc"):
+              suffix = ".exe" if target.endswith("msvc") else ""
+              files["zeroagentmemory-" + target + suffix] = values[target.replace("-", "_")]
+          for arch, cpu in (("X64", "x86_64"), ("ARM64", "aarch64")):
+              target = cpu + "-unknown-linux-musl"
+              files["zeroagentmemory-" + target] = values["musl_" + arch]
+              files[filename.removesuffix("source.zip") + target + ".zip"] = values["archive_" + arch]
+          with open("SHA256SUMS", "x", encoding="ascii") as sums:
+              for name, digest in sorted(files.items()):
+                  if not re.fullmatch("[0-9a-f]{64}", digest):
+                      raise SystemExit("Invalid SHA-256 for " + name)
+                  print(digest, name, sep="  ", file=sums)
+          PY
+          cat SHA256SUMS
+      - name: Attest the source archive and tested native outputs
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: SHA256SUMS
+          create-storage-record: false

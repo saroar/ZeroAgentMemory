@@ -87,6 +87,9 @@ crates/windows-private/src/policy.rs
 deny.toml
 rust-toolchain.toml
 scripts/ci-linux.sh
+scripts/ci-windows-accounts.ps1
+scripts/ci-windows-offline.ps1
+scripts/ci-windows-probe.ps1
 scripts/ci-windows.sh
 scripts/debug.sh
 scripts/notices.py

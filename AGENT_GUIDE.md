@@ -30,7 +30,7 @@ Expect one summary titled "Commit durability", written by `operator`, at revisio
 { "id": "replace_with_the_record_id" }
 ```
 
-The content should be "Use full synchronization for local writes." Both calls leave the memory's text and revision unchanged. Opening a memory does update its last-read time.
+The content should be "Use full synchronization for local writes." Both calls leave the memory's text and revision unchanged. `memory_get` may update the last-read time if at least 60 seconds have passed since the previous timestamp. A busy store can skip that update. Treat the timestamp as a hint and keep a separate audit trail if you need to prove a read.
 
 ## Give your agent instructions
 
