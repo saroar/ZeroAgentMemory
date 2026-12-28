@@ -571,7 +571,7 @@ fn diagnostics_never_contain_supplied_values() {
     ] {
         output += &format!("{error:?} {error}");
     }
-    assert!(!output.contains(MARKER), "{output}");
-    assert!(!output.contains(&NUMBER.to_string()), "{output}");
+    assert!(!output.contains(MARKER));
+    assert!(!output.contains(&NUMBER.to_string()));
     assert!(output.contains("importance is out of range"));
 }

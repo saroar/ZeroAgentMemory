@@ -100,11 +100,11 @@ fn text(bytes: &[u8]) -> String {
 /// Checks the shape of a failure and returns its code.
 fn failure(output: &Output) -> String {
     assert!(!output.status.success());
-    assert!(output.stdout.is_empty(), "{}", text(&output.stdout));
-    let error = text(&output.stderr);
-    assert_eq!(error.lines().count(), 1, "{error}");
-    assert!(!error.contains(&secret()), "{error}");
-    let error: Value = serde_json::from_str(&error).unwrap();
+    assert!(output.stdout.is_empty());
+    let error = std::str::from_utf8(&output.stderr).unwrap();
+    assert_eq!(error.lines().count(), 1);
+    assert!(!error.contains(&secret()));
+    let error: Value = serde_json::from_str(error).unwrap();
     assert_eq!(error.as_object().unwrap().len(), 2);
     assert!(!error["message"].as_str().unwrap().is_empty());
     error["code"].as_str().unwrap().to_owned()
@@ -155,7 +155,7 @@ impl Session {
     /// The next line, which must be a JSON-RPC message.
     fn receive(&self) -> Value {
         let line = self.lines.recv_timeout(PATIENCE).expect("a response");
-        assert!(!line.contains(&secret()), "{line}");
+        assert!(!line.contains(&secret()));
         let message: Value = serde_json::from_str(&line).expect("only JSON on stdout");
         assert_eq!(message["jsonrpc"], "2.0");
         message

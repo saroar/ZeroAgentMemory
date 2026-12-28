@@ -57,9 +57,17 @@ impl Fixture {
         self.store.join(name)
     }
 
-    /// The error of opening the store, if any.
+    /// The error of opening the store, if any. A store that does open is closed
+    /// again before this returns. Merely dropping it would let its thread remove
+    /// the log at any later moment.
     async fn refusal(&self) -> Option<StorageError> {
-        open(&self.store).await.err()
+        match open(&self.store).await {
+            Ok(store) => {
+                store.close().await;
+                None
+            }
+            Err(error) => Some(error),
+        }
     }
 
     async fn restore(&self, rollback: &str) -> Result<(), StorageError> {

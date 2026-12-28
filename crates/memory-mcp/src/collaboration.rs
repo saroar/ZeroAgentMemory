@@ -660,9 +660,12 @@ mod tests {
         }
         cases.push(empty);
         for input in cases {
-            let failure = draft(input.clone()).expect_err("refused");
-            assert_eq!(failure.code, "invalid_input", "{input}");
-            assert!(!failure.message.contains("hunter2"), "{failure}");
+            let failure = draft(input).expect_err("refused");
+            assert_eq!(failure.code, "invalid_input");
+            assert!(
+                !failure.message.contains("hunter2"),
+                "private data in diagnostic"
+            );
         }
     }
 }

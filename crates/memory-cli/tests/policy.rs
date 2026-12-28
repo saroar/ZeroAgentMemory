@@ -107,12 +107,12 @@ impl Project {
 /// Output must hold neither a path, a pattern nor any matched text.
 #[track_caller]
 fn assert_private(output: &[u8], directory: &Path) {
-    let text = String::from_utf8(output.to_vec()).unwrap();
+    let text = std::str::from_utf8(output).unwrap();
     let path = directory.to_str().unwrap();
     // JSON doubles the backslashes of a Windows path.
     let escaped = path.replace('\\', r"\\");
     for private in [path, &escaped, "ACME", "123456", "hunter2"] {
-        assert!(!text.contains(private), "{text}");
+        assert!(!text.contains(private));
     }
 }
 
@@ -386,14 +386,16 @@ impl Session {
         let mut line = String::new();
         self.output.read_line(&mut line).unwrap();
         let response: Value = serde_json::from_str(&line).unwrap();
-        assert_eq!(response["id"], id, "{response}");
+        assert_eq!(response["id"], id);
         response["result"].clone()
     }
 
     fn refusal(&mut self, tool: &str, arguments: Value) -> String {
         let result = self.call(tool, arguments);
-        assert_eq!(result["isError"], true, "{result}");
-        assert!(!result.to_string().contains("ACME"), "{result}");
+        assert_eq!(result["isError"], true);
+        let text = result.to_string();
+        assert!(!text.contains("ACME"), "private data in diagnostic");
+        assert!(!text.contains("hunter2"), "private data in diagnostic");
         result["content"][0]["text"].as_str().unwrap().to_owned()
     }
 }

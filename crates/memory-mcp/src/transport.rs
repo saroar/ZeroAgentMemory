@@ -666,7 +666,10 @@ mod tests {
             );
             let clean = sanitize(&error);
             assert_eq!(clean.code, error.code);
-            assert!(!format!("{clean:?}").contains("hunter2"));
+            assert!(
+                !format!("{clean:?}").contains("hunter2"),
+                "private data in diagnostic"
+            );
         }
     }
 

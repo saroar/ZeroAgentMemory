@@ -67,11 +67,11 @@ impl Project {
     /// The code of a command that must fail without naming any path.
     fn fails_at(&self, store: &str, args: &[&str], input: &str) -> String {
         let output = self.run(store, args, input);
-        assert!(!output.status.success(), "{store} {args:?}");
+        assert!(!output.status.success());
         assert!(output.stdout.is_empty());
         let error: Value = serde_json::from_slice(&output.stderr).unwrap();
         let message = error["message"].as_str().unwrap();
-        assert!(!message.contains("Größe"), "{message}");
+        assert!(!message.contains("Größe"), "private data in diagnostic");
         error["code"].as_str().unwrap().to_owned()
     }
 

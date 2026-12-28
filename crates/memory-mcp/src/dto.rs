@@ -843,8 +843,8 @@ mod tests {
         ] {
             let update = json!({ "id": "a", "expected_revision": 1, "draft": draft });
             let text = message::<UpdateInput>(update);
-            assert!(text.starts_with("draft: "), "{text}");
-            assert!(!text.contains("hunter2"), "{text}");
+            assert!(text.starts_with("draft: "));
+            assert!(!text.contains("hunter2"), "private data in diagnostic");
         }
         for scope in ["workspace", "project", "author", "path", "visibility"] {
             let input = json!({ "id": "a", scope: "other" });

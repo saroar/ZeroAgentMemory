@@ -1,24 +1,28 @@
 # Verifying a local release candidate
 
-This candidate is for private evaluation with synthetic data. Use the native shell scripts for development and final builds. Close all clients and copy the entire old store directory to a private offline location before any newer build opens it. Even the backup command can migrate the schema. Keep that copy until you have [verified a backup and rehearsed recovery](OPERATIONS.md). Start in a private directory on a local disk that supports access list checks.
+The source is public and free to use. Evaluate this release candidate locally with synthetic data. Use the native shell scripts for development and final builds. Close all clients and copy the entire old store directory to a private offline location before any newer build opens it. Even the backup command can migrate the schema. Keep that copy until you have [verified a backup and rehearsed recovery](OPERATIONS.md). Start in a private directory on a local disk that supports access list checks.
 
-## Where the candidate was exercised
+## Check your platform
 
-| Target | Evidence | Distribution limit |
+Open [native runs on main](https://github.com/saroar/ZeroAgentMemory/actions/workflows/ci.yml?query=branch%3Amain) and select a push or manual run matching your commit. Pull request runs only exercise the debug build on each native host. A successful push or manual job covers the build and tests listed below for that revision. Distribution requires [additional checks](#before-distribution).
+
+| Platform | GitHub Actions job | What it exercises |
 | --- | --- | --- |
-| macOS ARM64 | Native workspace tests, offline CLI and stdio, APFS permission and disk exhaustion checks | Local ad hoc signature only. Developer ID signing and notarization pending |
-| Linux ARM64 musl | An earlier candidate passed the workspace suite and offline CLI checks in an ARM64 Linux VM | Rebuild and test the final changes on a native Linux host |
-| Linux x86-64 musl | An earlier candidate passed the workspace suite and offline CLI checks under CPU emulation | Repeat on a native Linux host |
-| macOS x86-64 | Cross-built test executables | No runtime claim or package |
-| Windows x86-64 | Cross-linked the CLI and 25 test executables with the GNU toolchain. Type-checked and linted the Rust workspace for the MSVC target using a MinGW cross-compiler for the SQLite C code. No MSVC linking performed | Native Windows execution, full MSVC build and NTFS qualification pending |
+| Linux x86-64 | `ubuntu-24.04` | Native GNU build, static musl build, isolated CLI and stdio probes, static package verification |
+| Linux ARM64 | `ubuntu-24.04-arm` | The same checks on an ARM64 host |
+| Intel Mac | `macos-15-intel` | Native x86-64 build, permissions, CLI and stdio probes with networking denied |
+| Apple Silicon Mac | `macos-15` | Native ARM64 build and the same macOS probes |
+| Windows x86-64 | `windows-2025` | MSVC build, local NTFS permissions, file identity, transfers and PowerShell launch checks |
 
-Earlier Linux tests ran as a non-root user on private ext4 volumes. Some temporary filesystems cannot report POSIX access lists. The application refuses them. Use a private `TMPDIR` on a suitable local volume when running the tests. See [storage permissions](STORAGE.md#ownership-and-contention).
+Local Apple Silicon testing also covered disk exhaustion on APFS. The locally tested Apple Silicon executable has an ad hoc signature. Developer ID signing and notarization are separate steps. On Windows, check the account and network conditions in the job log and follow [Windows qualification](#windows-qualification) for additional coverage.
+
+On Linux, use a non-root account and a private directory on a local disk such as ext4. Some temporary filesystems cannot report POSIX access lists. The application refuses them. Use a private `TMPDIR` on a suitable local volume when running the tests. See [storage permissions](STORAGE.md#ownership-and-contention).
 
 ## GitHub Actions qualification
 
 Use **Check local memory** on the exact commit being considered. A push to main or a manual run executes [the CI workflow](.github/workflows/ci.yml) on hosted x64 and ARM64 Ubuntu, Intel and Apple Silicon macOS, and x64 Windows. Each job checks the revision, runner architecture and Rust host triple before running the native release script. Pull requests run the debug checks. The workflow never publishes a package.
 
-Inspect each job and its log. Record the run URL, commit, OS image version, host triple, test totals and release digest. A missing, cancelled or skipped job leaves that platform unverified. A later commit needs its own run. The separate dependency audit and [CodeQL checks](.github/workflows/codeql.yml) also need successful results. Check private repository eligibility for code scanning before relying on it.
+Inspect each job and its log. Record the run URL, commit, OS image version, host triple, test totals and release digest. A missing, cancelled or skipped job leaves that platform unverified. A later commit needs its own run. The separate dependency audit and [CodeQL checks](.github/workflows/codeql.yml) also need successful results. Review [CodeQL runs on main](https://github.com/saroar/ZeroAgentMemory/actions/workflows/codeql.yml?query=branch%3Amain) for the commit you are testing. A successful scan can still find problems. Before distribution, a maintainer with access to security alerts should check the findings on main and record the result with the analyzed commit.
 
 The Ubuntu jobs also install the musl compiler tools in their temporary runners and execute the static distribution builds. The static CLI probes run as the runner user inside a new network namespace. The Python probes only report network blocking that they apply themselves. Verify the surrounding isolation step in the job log. A hosted Windows run covers only its reported account and network configuration. Use the independent checks below for the other Windows cases.
 

@@ -238,7 +238,7 @@ impl Session {
 
     async fn refusal(&mut self, tool: &str, arguments: Value) -> String {
         let result = self.call(tool, arguments).await;
-        assert_eq!(result["isError"], json!(true), "{result}");
+        assert_eq!(result["isError"], json!(true));
         assert!(result.get("structuredContent").is_none());
         result["content"][0]["text"].as_str().unwrap().to_owned()
     }
@@ -430,13 +430,14 @@ async fn a_secret_in_any_part_of_a_handover_is_refused() {
         let mut input = handover();
         input[name] = json!(["harmless", secret]);
         let text = session.refusal("memory_handover", input).await;
-        assert!(text.starts_with("sensitive_data: content"), "{text}");
-        assert!(!text.contains("hunter2"), "{text}");
+        assert!(text.starts_with("sensitive_data: content"));
+        assert!(!text.contains("hunter2"), "private data in diagnostic");
     }
     let mut input = handover();
     input["title"] = json!(secret);
     let text = session.refusal("memory_handover", input).await;
-    assert!(text.starts_with("sensitive_data: title"), "{text}");
+    assert!(text.starts_with("sensitive_data: title"));
+    assert!(!text.contains("hunter2"), "private data in diagnostic");
     assert_eq!(
         session.data("memory_stats", json!({})).await["total"],
         json!(0)

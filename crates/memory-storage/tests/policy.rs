@@ -246,7 +246,10 @@ async fn patterns_are_only_read_from_a_private_file_outside_every_store() {
         let error = read_patterns(&path).unwrap_err();
         assert_eq!(error, PatternFileError::Unavailable, "{path:?}");
         let shown = format!("{error} {error:?}");
-        assert!(!shown.contains("patterns") && !shown.contains("ACME"));
+        assert!(
+            !shown.contains("patterns") && !shown.contains("ACME"),
+            "private data in diagnostic"
+        );
     }
 }
 
@@ -265,6 +268,9 @@ fn a_file_with_unusable_contents_is_refused_whole() {
     ] {
         let error = read_patterns(&p.file("patterns", contents)).unwrap_err();
         assert_eq!(error, PatternFileError::Invalid(expected));
-        assert!(!format!("{error} {error:?}").contains("ACME"));
+        assert!(
+            !format!("{error} {error:?}").contains("ACME"),
+            "private data in diagnostic"
+        );
     }
 }

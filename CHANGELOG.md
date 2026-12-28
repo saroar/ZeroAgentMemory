@@ -6,10 +6,11 @@
 
 - Add a [first-run walkthrough](README.md#quick-start), a [CLI reference](CLI.md) and [instructions for connected agents](AGENT_GUIDE.md).
 - Separate filesystem checks from the shared SQLite worker. The database, transfer formats and MCP contract are unchanged.
-- Add the Windows filesystem adapter, NTFS ownership and access checks, file identity checks and write-through moves. The Windows x64 application cross-builds. Native runtime qualification is pending.
+- Add the Windows filesystem adapter, NTFS ownership and access checks, file identity checks and write-through moves. Run the native MSVC tests on GitHub Actions alongside Linux and macOS builds for both CPU architectures.
 - Exercise Windows paths and access-list parsing on other build hosts. Add Git Bash build scripts and Windows-specific storage and CLI tests.
 - Verify console executable headers for Windows and the target architecture and executable type for Intel and Apple Silicon macOS packages.
 - Keep checkout line endings consistent across build hosts.
+- Wait for SQLite to close before changing Windows log file permissions in tests. Keep synthetic credentials out of redaction failure messages.
 
 See [platform results and remaining checks](RELEASE.md) before choosing a build.
 
@@ -42,4 +43,4 @@ Read [verification and distribution requirements](RELEASE.md) before using this 
 
 ### Known limits
 
-Opening an older store upgrades it to version 3 to exclude clients that cannot enforce restore preconditions. Preserve an offline copy before upgrading. See the [platform table](RELEASE.md#where-the-candidate-was-exercised) for native testing and distribution status. The store, backups and exports can contain sensitive plaintext. See [privacy and retention](PRIVACY.md) before choosing a storage location.
+Opening an older store upgrades it to version 3 to exclude clients that cannot enforce restore preconditions. Preserve an offline copy before upgrading. See the [platform table](RELEASE.md#check-your-platform) for native testing and distribution status. The store, backups and exports can contain sensitive plaintext. See [privacy and retention](PRIVACY.md) before choosing a storage location.

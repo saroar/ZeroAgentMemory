@@ -163,7 +163,10 @@ async fn rejects_late_errors_and_forged_records_without_partial_writes() {
             .import(file.clone(), Json)
             .await
             .expect_err("malformed input");
-        assert!(!format!("{error} {error:?}").contains("hunter2zq"));
+        assert!(
+            !format!("{error} {error:?}").contains("hunter2zq"),
+            "private data in diagnostic"
+        );
         assert_eq!(dst.usage().await.unwrap().records, 0, "case {index}");
         dst.check_integrity().await.unwrap();
     }

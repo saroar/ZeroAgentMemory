@@ -16,7 +16,7 @@ Give an agent explicit, offline access to durable project knowledge through a sm
 - [x] Phase 3 local work. Introduce native debug and release scripts, extra access checks, operator rules, repeatable packaging and cross-platform test coverage. See the [local verification plan](PLAN-phase3.md).
 - [ ] Phase 3 distribution. Complete independent review, hosted security checks, target qualification, signing and owner authorization. See the [release checklist](RELEASE.md).
 - [x] Phase 4 preparation. Add community review templates, governance, conduct rules, a contribution guide and a changelog.
-- [ ] Publish the reviewed source on GitHub with an introductory guide, project-scoped agent instructions and links to native host checks. Verify the public repository, sample workflow and test results. Keep signed releases separate.
+- [x] Publish [the source on GitHub](https://github.com/saroar/ZeroAgentMemory), verify an anonymous clone and test the [quick start](README.md#quick-start) and [agent examples](AGENT_GUIDE.md). Track [native test results](RELEASE.md#check-your-platform) separately for each revision.
 
 ## Notes
 

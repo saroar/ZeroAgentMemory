@@ -35,13 +35,16 @@ fn categories(content: &str) -> Vec<Category> {
 #[track_caller]
 fn assert_found(category: Category, content: &str) {
     let found = categories(content);
-    assert!(found.contains(&category), "{content:?} gave {found:?}");
+    assert!(
+        found.contains(&category),
+        "expected {category:?}, found {found:?}"
+    );
     assert!(scan(&draft(content)).is_err());
 }
 
 #[track_caller]
 fn assert_clean(content: &str) {
-    assert_eq!(categories(content), [], "{content:?}");
+    assert_eq!(categories(content), []);
     assert_eq!(scan(&draft(content)), Ok(()));
 }
 
@@ -935,7 +938,7 @@ fn findings_never_contain_the_match() {
     let error = scan(&draft).unwrap_err();
     output += &format!("{error} {error:?}");
     for private in ["hunter2", "4111", "localhost", "password="] {
-        assert!(!output.contains(private), "{output}");
+        assert!(!output.contains(private));
     }
     assert!(output.contains("content may contain sensitive data: credential assignment"));
 }
@@ -991,7 +994,7 @@ fn rescanning_ignored_values_stays_linear() {
         let started = Instant::now();
         let found = categories(&format!("{text} password=hunter2"));
         let elapsed = started.elapsed();
-        assert!(found.contains(&Category::CredentialAssignment), "{unit:?}");
-        assert!(elapsed < Duration::from_secs(5), "{unit:?} {elapsed:?}");
+        assert!(found.contains(&Category::CredentialAssignment));
+        assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
     }
 }
