@@ -11,7 +11,7 @@ Open [native runs on main](https://github.com/saroar/ZeroAgentMemory/actions/wor
 | Linux x86-64 | `ubuntu-24.04` | Native GNU build, static musl build, isolated CLI and stdio probes, static package verification |
 | Linux ARM64 | `ubuntu-24.04-arm` | The same checks on an ARM64 host |
 | Intel Mac | `macos-15-intel` | Native x86-64 build, permissions, CLI and stdio probes with networking denied |
-| Apple Silicon Mac | `macos-15` | Native ARM64 build and the same macOS probes |
+| Apple Silicon Mac | `macos-26` | Native ARM64 build and the same macOS probes |
 | Windows x86-64 | `windows-2025` | MSVC build, NTFS permissions, file identity, transfers, PowerShell launch and offline checks on main |
 
 Local Apple Silicon testing also covered disk exhaustion on APFS. The locally tested Apple Silicon executable has an ad hoc signature. Developer ID signing and notarization are separate steps. On Windows, check the account and network conditions in the job log and follow [Windows qualification](#windows-qualification) for additional coverage.
