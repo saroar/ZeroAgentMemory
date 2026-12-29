@@ -8,7 +8,8 @@ from collections import Counter
 
 MAX_INPUT, MAX_BLOCK, MAX_FACT, MAX_FACTS = 40_000, 4_000, 235, 3
 _KINDS = {"pick": ("implementation_decision", 5.0), "bug": ("bug_resolution", 5.0), "left": ("task_progress", 4.5),
-          "test": ("testing_result", 4.0), "done": ("task_progress", 3.0)}
+          "test": ("testing_result", 4.0), "done": ("task_progress", 3.0),
+          "undo": ("task_progress", 8.0)}  # Retractions take priority when facts are capped.
 _CREDENTIAL = re.compile(
     r"(?i)(?:pass(?:word|phrase|code|wd)|(?:^|[\W_])pwd(?:$|[\W_])|secret|credential|bearer|cookie|authorization"
     r"|(?:^|[\W_])(?:otp|pin|totp|2fa|mfa|cvv|token)s?(?:$|[\W_\d])|(?:auth|refresh|access|id|session)token"
@@ -147,20 +148,42 @@ def _blocks(text: str) -> list[tuple[str, str]]:
     return blocks
 
 
-_REVERSED = re.compile(r"(?i)\b(?:revert(?:ed|ing|s)?|undone|rolled (?:it |the change )?back|rollback|reopened|rescinded)\b")
+_REVERSED = re.compile(
+    r"(?i)(?:\b(?:i|we)(?:['’]ve| have)? |(?:^|[,;] +|\b(?:so|but|then|therefore|and) +))"
+    r"(?:(?:then|since|also|just|now|later|already) )?"
+    r"(?:reverted|undid|rolled (?:it |the (?:change|patch|fix) )?back|reopened|rescinded|had to (?:revert|undo|roll back))\b"
+    r"|\b(?:was|were|(?:has|have|had) (?:since )?been) (?:reverted|undone|rolled back|reopened|rescinded)\b")
+_CONDITIONAL = re.compile(r"(?i)\b(?:if|unless|whether|where|assuming|until|suppose|hypothetically)\b")
 _NEGATED = re.compile(r"(?i)\b(?:nothing|none|no|never|not|failed to|unable to|without)\b|\w+n['’]t\b")
 
 
 def reversed_outcome(text):
-    return bool(_REVERSED.search(text))
+    # Only a stated outcome can supersede prior fixes. Check the clause with the verb
+    # so an explanation like "It did not work, so we reverted it" stays a reversal.
+    if "?" in text or "？" in text:
+        return False
+    for hit in _REVERSED.finditer(text):
+        prefix = re.split(r"(?i);|\b(?:so|but|therefore)\b", text[:hit.start()])[-1]
+        if _CONDITIONAL.search(prefix) or re.match(r"(?i) +(nothing|none|no|neither)\b", text[hit.end():]):
+            continue
+        if re.search(r"(?i)\b(?:transactions?|(?:failed|partial) (?:writes?|imports?)) $", prefix):
+            continue
+        if re.match(r"(?i) (?:on failure|on error|on timeout)\b", text[hit.end():]):
+            continue
+        if re.match(r"(?i) [\w-]+s (?:are|were|now|can|will)\b", text[hit.end():]):
+            continue
+        clause = re.split(r"(?i),|\b(?:and|then)\b", prefix)[-1]
+        if not (_NEGATED.search(clause) or _HEDGE.search(clause) or re.search(r"(?i)\bwhen\b", clause)):
+            return True
+    return False
 
 
 def _classify(fact: str) -> str:
     hit = _SIGNAL.search(fact)
+    if reversed_outcome(fact):
+        return "undo"
     if _ASK.search(fact):
         return ""
-    if reversed_outcome(fact):
-        return "left"
     if not hit:
         return ""
     if hit.lastgroup in ("pick","bug","done") and _NEGATED.search(fact):

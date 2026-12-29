@@ -30,10 +30,8 @@ def remember(store, sid, response):
              and '\n' not in s and safe(s)]
     if not facts:
         return
-    if reversed_outcome(response):
-        facts = [('task_progress', line) for _, line in facts if reversed_outcome(line)]
-        if not facts:
-            return
+    retractions = [('task_progress', line) for _, line in facts if reversed_outcome(line)]
+    facts = retractions or facts
     with store.lock():
         tag = 'sid-' + sid
         prior = store.first(AUTO, SESSION, tag) if store.exists() else None
@@ -41,7 +39,12 @@ def remember(store, sid, response):
                       or prior['type'] != 'task_progress' or prior.get('expires_at') is not None
                       or prior.get('sources') or prior['tags'] != [AUTO, SESSION, tag]):
             return
-        lines = [] if reversed_outcome(response) else session_facts(prior)
+        lines = [] if retractions else session_facts(prior)
+        if lines:
+            reversal = last_reversal(store)
+            if reversal and prior['updated_at'] <= reversal['updated_at']:
+                # Updating an old session must not give an old fix a fresh timestamp.
+                lines = [line for line in lines if not is_fix(line)]
         # Keep distinct recent outcomes in one rolling record per client session.
         for _, line in reversed(facts):
             if line in lines:
@@ -60,7 +63,7 @@ def remember(store, sid, response):
                 return
         # A retraction remains visible even after the rolling text moves on.
         # Avoid replaying an older fix as current without its newer correction.
-        if reversed_outcome(response):
+        if retractions:
             earlier = store.first(AUTO, ROLLBACK)
             if not earlier or earlier['content'] != text:
                 store.write(draft('task_progress', 'Reversal noted', text, [ROLLBACK]))
@@ -76,15 +79,32 @@ def remember(store, sid, response):
                     break
 
 
+def is_fix(line):
+    return any(kind == 'bug_resolution' for kind, _ in select(line))
+
+
+def last_reversal(store):
+    # Older hooks could write a marker for a mere mention of rollback. Skip those
+    # without letting a later false positive hide an earlier genuine correction.
+    offset = 0
+    while offset is not None:
+        page = store.run('list', '--tag', AUTO, '--tag', ROLLBACK, '--limit', '8', '--offset', str(offset))
+        for item in page['items']:
+            marker = store.run('inspect', item['id'])
+            if (marker.get('author') in ('claude', 'codex')
+                    and marker.get('last_editor') == marker['author']
+                    and marker.get('tags') == [AUTO, ROLLBACK]
+                    and any(reversed_outcome(line) for line in session_facts(marker))):
+                return marker
+        offset = page.get('next_offset')
+    return None
+
+
 def recall(store):
     if not store.exists():
         return {}
-    reversal = store.first(AUTO, ROLLBACK)
-    if reversal and (reversal.get('author') not in ('claude', 'codex')
-                     or reversal.get('last_editor') != reversal['author']
-                     or reversal.get('tags') != [AUTO, ROLLBACK]):
-        reversal = None
-    lines = session_facts(reversal)[-1:]
+    reversal = last_reversal(store)
+    lines = [s for s in session_facts(reversal) if reversed_outcome(s)][-1:]
     cutoff = reversal['updated_at'] if reversal and lines else None
     for tag in [SESSION, SELECTED]:
         rows = store.run('list', '--tag', AUTO, '--tag', tag, '--limit', '3')['items']
@@ -97,7 +117,7 @@ def recall(store):
                     or not {AUTO, tag} <= set(record['tags'])):
                 continue
             for line in reversed(session_facts(record)[-2:]):
-                if cutoff is not None and item['updated_at'] <= cutoff and any(kind == 'bug_resolution' for kind, _ in select(line)):
+                if cutoff is not None and item['updated_at'] <= cutoff and is_fix(line):
                     continue
                 if line not in lines and len(lines) < (4 if tag == SESSION else 6):
                     lines.append(line)

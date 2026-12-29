@@ -659,9 +659,21 @@ class Backend:
         try:
             folder = self._folder("archives", target.key, mask=0o077)
             data = _read_tail(folder / "enabled", 1) if folder else None
-            if data is None and self.account:
+            if data is None:
+                # Read the same preference as the hooks even when --developer disables controls.
                 base = self._folder("archives", mask=0o077)
                 data = _read_tail(base / "default-enabled", 1) if base else None
+                if data is not None and not self.account:
+                    from setup_manager import saved, DEFAULT
+                    config = saved(self.home) or DEFAULT
+                    configured = Path.home().resolve() / config["projects"]
+                    root = target.root
+                    if root is None or configured not in root.parents:
+                        return None
+                    parts = root.relative_to(configured).parts
+                    if (parts[0].startswith(".") or any(p.casefold() == ".git" for p in parts)
+                            or (root.parent != configured and not _is_repo(root))):
+                        return None
             if data is None or data == (b"0", False):
                 return False
             return True if data == (b"1", False) else None

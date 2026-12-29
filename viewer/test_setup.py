@@ -10,6 +10,7 @@ from unittest.mock import patch
 from backend import Backend, Problem, private_mkdir
 from test_support import scratch
 import setup_manager as setup
+from summary_filter import reversed_outcome
 
 HERE = Path(__file__).resolve().parent
 CONFIG = {**setup.DEFAULT, "projects": "Work/My projects"}
@@ -107,6 +108,35 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.s.status()["installed"])
         self.assertTrue(self.s.installed_exe.exists())
 
+    def test_explicit_folder_shows_effective_recording_without_controls(self):
+        self.s.apply(CONFIG)
+        project = self.root / "Sample"
+        project.mkdir()
+        self.b.call(dict(op="recording-default", enabled=True, confirm="RECORD ALL", folder=CONFIG["projects"]))
+        # An explicit --developer path disables account actions, not the installed hooks.
+        view = Backend(self.binary, self.base, self.root)
+        projects = view.call(dict(op="projects"))
+        self.assertFalse(projects["canImport"])
+        row, = projects["projects"]
+        self.assertIs(row["archive"], True)
+        status = view.call(dict(op="status", key=row["key"]))
+        self.assertIs(status["archive"], True)
+        self.assertFalse(status["archiveAvailable"])
+        nested = project / "Repo"
+        (nested / ".git").mkdir(parents=True)
+        team = Backend(self.binary, self.base, project)
+        self.assertIs(team.call(dict(op="projects"))["projects"][0]["archive"], True)
+        other = self.account / "Unrelated"
+        (other / "Sample").mkdir(parents=True)
+        unrelated = Backend(self.binary, self.base, other)
+        self.assertIsNone(unrelated.call(dict(op="projects"))["projects"][0]["archive"])
+        self.assertRaises(Problem, view.call, dict(op="archive", key=row["key"], enabled=False))
+        self.event("codex", project, "SessionStart")
+        self.event("codex", project, "UserPromptSubmit", prompt="Synthetic recording check.")
+        self.assertTrue(list((self.base / "archives" / row["key"]).glob("*.jsonl")))
+        self.b.call(dict(op="archive", key=row["key"], enabled=False))
+        self.assertIs(view.call(dict(op="change", key=row["key"]))["archive"], False)
+
     def test_moving_projects_resets_only_default(self):
         self.s.apply(CONFIG)
         change = dict(op="recording-default", enabled=True, confirm="RECORD ALL", folder=CONFIG["projects"])
@@ -142,6 +172,74 @@ class SetupTests(unittest.TestCase):
         self.assertRaises(Problem, self.s.apply, CONFIG)
         self.assertEqual(other.read_bytes(), b'{}')
         self.assertFalse(self.codex.exists())
+
+    def test_reversal_wording(self):
+        cases = {
+            True: ("Reverted the cache fix because offline sync broke.",
+                   "The cache fix was rolled back after offline sync broke.",
+                   "The cache fix has since been reverted.",
+                   "The cache fix was tried and reverted.",
+                   "The cache fix did not work, so I reverted it.",
+                   "The cache fix broke sync when offline, so we reverted it.",
+                   "The cache fix did not work and we reverted it.",
+                   "Yesterday we reverted the cache fix.",
+                   "After the tests failed we reverted the cache fix.",
+                   "When the tests failed, we reverted the index migration.",
+                   "Tested the cache fix and rolled it back.",
+                   "I've since reverted the cache fix.",
+                   "I had to revert the cache fix."),
+            False: ("Implemented transaction rollback so failed writes restore the previous state.",
+                    "The cache fix will be reverted if offline sync breaks.",
+                    "The cache fix should have been reverted.",
+                    "The cache fix has not been reverted.",
+                    "Did not revert the cache fix.",
+                    "Nothing was reverted.",
+                    "Failed transactions were rolled back in the new tests.",
+                    "Added tests confirming failed imports were rolled back.",
+                    "Settings are validated and rolled back on failure.",
+                    "Fixed a bug where settings were reverted on reload.",
+                    "Reverted changes are now hidden from recall.",
+                    "Not done: rolled back migrations"),
+        }
+        for expected, facts in cases.items():
+            for fact in facts:
+                with self.subTest(fact=fact):
+                    self.assertIs(reversed_outcome(fact), expected)
+
+    def test_only_a_completed_reversal_suppresses_recall(self):
+        self.s.apply(CONFIG)
+        project = self.root / "Alpha"
+        project.mkdir()
+        self.event("codex", project, "SessionStart")
+        for text in (ANSWER, "Implemented transaction rollback for failed imports.",
+                     "We did not revert the index migration.", "We will revert the index migration.",
+                     "The cache is cleared if the migration is reverted."):
+            self.event("codex", project, "Stop", last_assistant_message=text)
+        key = self.b.call({"op": "projects"})["projects"][0]["key"]
+        query = dict(op="list", key=key, tag="explicit-reversal")
+        self.assertEqual(self.b.call(query)["items"], [])
+        self.assertIn(ANSWER, str(self.event("claude", project, "SessionStart", sid="before")))
+        # Put the fix last in the old session so a later refresh would recall it.
+        self.event("codex", project, "Stop", last_assistant_message=ANSWER)
+        correction = "We reverted the index migration."
+        report = ("Chose SQLite because it works offline. Fixed the parser bug to keep 3 formats. "
+                  "All 12 tests passed. " + correction)
+        self.event("claude", project, "Stop", sid="before", last_assistant_message=report)
+        self.assertEqual(len(self.b.call(query)["items"]), 1)
+        # A newer false marker written by earlier hooks must not hide the correction.
+        self.b._cli(self.b._target(key), "save", agent="codex", payload={
+            "title": "Reversal noted", "type": "task_progress",
+            "content": "Implemented transaction rollback for failed imports.",
+            "tags": ["zam-auto-v1", "explicit-reversal"], "importance": 55,
+            "confidence": 60, "sources": [], "expires_at": None,
+        })
+        recalled = str(self.event("claude", project, "SessionStart", sid="after"))
+        self.assertIn(correction, recalled)
+        self.assertNotIn(ANSWER, recalled)
+        self.event("codex", project, "Stop", last_assistant_message="Added a progress indicator.")
+        refreshed = str(self.event("claude", project, "SessionStart", sid="refreshed"))
+        self.assertIn("Added a progress indicator.", refreshed)
+        self.assertNotIn(ANSWER, refreshed)
 
     def test_both_clients_selective_private_and_bound(self):
         self.s.apply(CONFIG)

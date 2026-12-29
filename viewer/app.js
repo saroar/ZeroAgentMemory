@@ -547,8 +547,9 @@ function settings(){
 }
 function archiveControl(){
     if(project.key==='manual')return '<p>Recording status and conversations are unavailable when opening a store directly.</p>';
-    if(typeof status.archive!=='boolean')return '<p>Recording status unknown. Check the private archive permissions and refresh.</p>';
-    return `<p>${status.archive?'On for this project. New prompts and final replies are recorded in private local plaintext.':'Off. New conversations are not stored by the archive. Existing files are retained.'}</p>${status.archiveAvailable?btn('toggle',status.archive?'Turn recording off':'Enable recording…','lock'):'<p>Connect an agent in setup to control future recording.</p>'}`;
+    if(typeof status.archive!=='boolean')return '<p>Recording status unknown. Check the configured projects folder and private archive permissions.</p>';
+    if(!status.archiveAvailable)return `<p>Recording preference in this data folder is ${status.archive?'on':'off'}. Existing files are retained.</p><p>Open the default dashboard with a connected agent to control future recording.</p>`;
+    return `<p>${status.archive?'On for this project. Connected agents save new prompts and final replies in private local plaintext.':'Off for this project. Existing files are retained.'}</p>${btn('toggle',status.archive?'Turn recording off':'Enable recording…','lock')}`;
 }
 const clientName=c=>c==='claude'?'Claude Code':c==='codex'?'Codex':'';
 const chatLabels=r=>[...new Set((r.labels||[]).map(String).filter(Boolean))];

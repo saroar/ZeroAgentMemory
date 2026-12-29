@@ -10,7 +10,7 @@ from unittest.mock import patch
 from backend import Backend, Problem, private_mkdir
 from test_support import scratch
 from history_reader import read_sessions
-from history_import import identify
+from history_import import identify, summary
 
 A='ba1d7583-aaa1-4ad3-88dc-c7650bb9cad5'
 B='922f31b0-fbe5-4db4-b4b2-0aeac58328f3'
@@ -60,6 +60,25 @@ class TestImport(unittest.TestCase):
 
     def apply(self,plan,confirm='summaries'):
         return self.b.call(dict(op='import-history',token=plan['token'],ids=[r['id'] for r in plan['items']],confirm=confirm))
+
+    def test_only_selected_retractions_cut_off_history(self):
+        earlier = {"answer": "Fixed the stale cache bug in the local index."}
+        for answer in ("Implemented transaction rollback for failed imports.",
+                       "We did not revert the index migration.",
+                       "Added support for reopened tickets.",
+                       "Fixed the counter for undone tasks.",
+                       "We checked whether the cache was reverted.",
+                       "We reverted nothing in the index migration.",
+                       "If the deployment failed, then the migration was reverted.",
+                       "Implemented a faster read path.\n\n```\nReverted the whole cache.\n```"):
+            with self.subTest(answer=answer):
+                self.assertIn(earlier["answer"], summary([earlier, {"answer": answer}]))
+        for answer in ("We reverted the index migration.", "The fix did not work, so we reverted it.",
+                       "We reverted the cache patch until we find the root cause.",
+                       "After the tests failed, we reverted the index migration.",
+                       "The index migration was rolled back."):
+            with self.subTest(answer=answer):
+                self.assertEqual(summary([earlier, {"answer": answer}]), answer)
 
     def test_summary_isolation_and_repeat(self):
         p=self.scan()

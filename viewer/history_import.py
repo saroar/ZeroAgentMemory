@@ -120,7 +120,7 @@ def summary(turns: list[dict]) -> str:
                 notes.append(line)
             if len(notes) == 4:
                 break
-        if len(notes) == 4 or (notes and screen.reversed_outcome(answer)):
+        if len(notes) == 4 or any(screen.reversed_outcome(line) for line in notes):
             break
     if not notes:
         for turn in reversed(turns):
