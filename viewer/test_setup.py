@@ -48,7 +48,16 @@ class SetupTests(unittest.TestCase):
         process = subprocess.run([*cmd, client], cwd=path, input=setup.encode(event),
                                  capture_output=True, check=True, timeout=20)
         result = json.loads(process.stdout)
-        self.assertNotIn("systemMessage", result)
+        if "systemMessage" in result:
+            # Replay only the failing synthetic fixture without the client error boundary.
+            replay = ("import runpy,sys,json; "
+                      "bridge=runpy.run_path(sys.argv[1]); "
+                      "bridge['process'](sys.argv[2],json.load(sys.stdin))")
+            diagnostic = subprocess.run([sys.executable, "-I", "-B", "-S", "-c", replay,
+                                         str(self.s.runtime / "memory.py"), client],
+                                        cwd=path, input=setup.encode(event), capture_output=True, timeout=20)
+            self.fail(f"{client} {name} skipped a synthetic event. "
+                      + diagnostic.stderr.decode("utf-8", "replace")[-1400:])
         return result
 
     def test_preview_install_and_export(self):
@@ -65,6 +74,14 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.s.recording())
         self.assertRaises(Problem, self.s.apply, CONFIG)  # This dashboard predates the CLI change.
         self.assertIn("Updated 0 files", self.cli("--config", str(path), "--apply"))
+
+    def test_regular_file_cannot_be_a_data_folder(self):
+        path = self.account / "file"
+        path.write_bytes(b"untouched")
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            self.cli("--binary", str(self.binary), "--home", str(path), "--no-open")
+        self.assertIn(b"private data directory", failure.exception.stderr)
+        self.assertEqual(path.read_bytes(), b"untouched")
 
     def test_reject_unsafe_input(self):
         for config in ({**CONFIG, "recording": True}, {**CONFIG, "version": True},

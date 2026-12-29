@@ -372,7 +372,7 @@ class History:
                         if self.b._has_store(target):
                             backups.append(self.b._backup(target,{})['path'])
                         else:
-                            self.b._make_folder('projects',key)
+                            self.b._make_folder('projects')
                             self.b._cli(target,'init')
                         parts=target.root.relative_to(self.b.developer).parts
                         if len(parts)>2 or any(p.startswith('.') for p in parts):

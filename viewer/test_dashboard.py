@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import dashboard
-from backend import Backend, Problem
+from backend import Backend, Problem, UNSAFE, _explain
 
 
 class ViewerTests(unittest.TestCase):
@@ -32,6 +32,18 @@ class ViewerTests(unittest.TestCase):
 
     def call(self, op, **args):
         return self.b.call({"op":op, "key":self.key, **args})
+
+    def test_engine_creates_the_store_directory(self):
+        target = self.b._target(self.key)
+        original = self.b._cli
+        def verify(target, *args, **kwargs):
+            if args[0] == "init":
+                self.assertFalse(target.store.exists())
+            return original(target, *args, **kwargs)
+        with patch.object(self.b, "_cli", side_effect=verify):
+            self.call("save", draft=self.draft)
+        self.assertTrue(target.store.is_dir())
+        self.assertEqual(_explain(b'{"code":"unsafe_path"}'), UNSAFE)
 
     def test_isolation(self):
         self.assertEqual(len({p["key"] for p in self.projects}), 3)

@@ -225,7 +225,8 @@ class Store:
     def run(self, *args, data=None):
         argv = [str(BINARY), '--dir', str(self.path), '--workspace', 'developer',
                 '--project', self.key, '--agent', self.client, '--json', *args]
-        env = {'SystemRoot': os.environ['SystemRoot']} if WINDOWS else {'PATH': '/usr/bin:/bin'}
+        env = ({k: os.environ[k] for k in ('SystemRoot', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA')
+                if k in os.environ} if WINDOWS else {'PATH': '/usr/bin:/bin'})
         result = subprocess.run(argv, cwd=HOME, input=b'' if data is None else json.dumps(
             data, ensure_ascii=False).encode('utf-8'), stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, env=env, check=True, timeout=3,

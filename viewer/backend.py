@@ -42,7 +42,8 @@ GENERIC = "The request could not be completed."
 CLI_ERRORS = (
     (("conflict", "revision", "generation", "stale", "mismatch"), CONFLICT),
     (("not_found", "notfound", "missing"), "That memory was not found. It may have been deleted."),
-    (("secret", "sensitive", "redact", "unsafe"), SENSITIVE),
+    (("unsafe_path",), UNSAFE),
+    (("secret", "sensitive", "redact"), SENSITIVE),
     (("quota", "limit", "capacity", "full", "too_large"), "A memory storage limit was reached."),
     (("busy", "lock", "timeout"), "The memory store is busy. Try again in a moment."),
     (("corrupt", "integrity"), "The memory store failed an integrity check."),
@@ -87,6 +88,105 @@ def _owned(path: Path, directory: bool, mask: int = 0o022) -> os.stat_result | N
     if os.name != "nt" and (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & mask):
         raise Problem(UNSAFE)
     return info
+
+
+def private_mkdir(path: Path) -> None:
+    """Create the leaf directory `path`, private to the current user.
+
+    On Windows the owner and protected ACL are set atomically at creation.
+    An existing directory is left untouched. The caller rechecks links and type.
+    """
+    if os.name != "nt":
+        path.mkdir(mode=0o700, exist_ok=True)
+        return
+
+    import ctypes
+    import errno
+    from ctypes import wintypes
+
+    name = str(path)
+    if "\0" in name:  # ctypes would silently truncate the path here.
+        raise OSError(errno.EINVAL, "Path contains a null character", name)
+
+    class SecurityAttributes(ctypes.Structure):
+        _fields_ = [
+            ("nLength", wintypes.DWORD),
+            ("lpSecurityDescriptor", wintypes.LPVOID),
+            ("bInheritHandle", wintypes.BOOL),
+        ]
+
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    get_token_info = advapi32.GetTokenInformation
+    get_token_info.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    get_token_info.restype = wintypes.BOOL
+
+    sid_to_string = advapi32.ConvertSidToStringSidW
+    sid_to_string.argtypes = [wintypes.LPVOID, ctypes.POINTER(wintypes.LPWSTR)]
+    sid_to_string.restype = wintypes.BOOL
+
+    sddl_to_descriptor = advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    sddl_to_descriptor.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.LPVOID),
+        ctypes.POINTER(wintypes.ULONG),
+    ]
+    sddl_to_descriptor.restype = wintypes.BOOL
+
+    create_directory = kernel32.CreateDirectoryW
+    create_directory.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(SecurityAttributes)]
+    create_directory.restype = wintypes.BOOL
+
+    local_free = kernel32.LocalFree
+    local_free.argtypes = [wintypes.LPVOID]
+    local_free.restype = wintypes.LPVOID
+
+    def check(succeeded: int) -> None:
+        if not succeeded:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    # Pointer-aligned storage for TOKEN_USER plus the largest possible SID.
+    # Its first field is the SID pointer, which points into this same buffer.
+    token_user = (wintypes.LPVOID * 32)()
+    needed = wintypes.DWORD()
+    sid_text = wintypes.LPWSTR()
+    descriptor = wintypes.LPVOID()
+    try:
+        # -4 is GetCurrentProcessToken(), a pseudohandle that needs no closing.
+        # 1 is TokenUser.
+        check(
+            get_token_info(
+                wintypes.HANDLE(-4),
+                1,
+                token_user,
+                ctypes.sizeof(token_user),
+                ctypes.byref(needed),
+            )
+        )
+        check(sid_to_string(token_user[0], ctypes.byref(sid_text)))
+        user = sid_text.value
+        sddl = f"O:{user}D:P(A;OICI;FA;;;{user})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+        # 1 is SDDL_REVISION_1.
+        check(sddl_to_descriptor(sddl, 1, ctypes.byref(descriptor), None))
+        attributes = SecurityAttributes(
+            ctypes.sizeof(SecurityAttributes), descriptor, False
+        )
+        if not create_directory(name, ctypes.byref(attributes)):
+            error = ctypes.WinError(ctypes.get_last_error())
+            if error.winerror != 183 or not path.is_dir():
+                raise error
+    finally:
+        # LocalFree accepts null, so partial failures need no special handling.
+        local_free(descriptor)
+        local_free(sid_text)
 
 
 def _subdirs(path: Path) -> list[Path]:
@@ -358,15 +458,14 @@ class Backend:
 
     def _make_folder(self, *parts: str) -> Path:
         path = self.home
-        path.mkdir(mode=0o700, parents=True, exist_ok=True)
-        _owned(path, True)
-        for part in parts:
-            path = path / part
-            try:
-                path.mkdir(mode=0o700)
-            except FileExistsError:
-                pass
-            _owned(path, True)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for component in (None, *parts):
+            if component is not None:
+                path = path / component
+            if _owned(path, True) is None:
+                private_mkdir(path)
+                if _owned(path, True) is None:
+                    raise Problem(UNSAFE)
         return path
 
     def _has_store(self, target: Target) -> bool:
@@ -497,7 +596,8 @@ class Backend:
             raise Problem("This store is not set up, so nothing can be saved to it.")
         self._preview(target, draft)
         if not exists:
-            self._make_folder("projects", target.key)
+            # Let the engine set the project directory owner and inheritance at creation.
+            self._make_folder("projects")
             self._cli(target, "init")
         return self._cli(target, "save", payload=draft)
 
