@@ -2,6 +2,12 @@
 
 Use a separate private, local directory for each workspace and project pair. An agent gets the access of the launcher that starts the server. An unrestricted process running as the same operating-system user could read or replace files outside the tool interface. Use separate operating-system users or sandboxes where that matters.
 
+## Optional dashboard and hooks
+
+Connecting an agent authorizes local extraction of short project notes from completed answers. Recalled notes become part of the client’s context and may reach its model provider. Conversation recording is off by default. Importing conversations or turning recording on separately can store user prompts and final answers in local plaintext. Filters can miss sensitive data. The archive is separate from the memory database, its exports and its backups.
+
+Disconnecting an agent or turning recording off preserves existing files. Setup backs up replaced settings, which may contain secrets. Protect the entire [application folder](viewer/README.md#what-setup-changes), including archives and setup backups. On Windows, use a private profile directory with restrictive inherited permissions for the Python helpers and their files.
+
 ## Before saving
 
 - Save only decisions and facts you intend to share with the project. Exclude credentials, entire conversations, source dumps, terminal output and personal information.

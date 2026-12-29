@@ -14,3 +14,7 @@
 *.log
 
 .DS_Store
+
+# Python viewer caches
+__pycache__/
+*.py[cod]

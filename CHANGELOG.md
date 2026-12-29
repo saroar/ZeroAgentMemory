@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add an optional local [dashboard and setup wizard](README.md#set-up-automatic-project-memory) with project discovery, a 3D graph, themes and reviewed local history imports.
+- Connect Codex and Claude Code using portable folder and client choices. Summaries are selective and conversation recording starts off.
+- Include the dashboard in the source inventory and exercise its synthetic tests in native checks.
+
 ### 0.1.0-rc.2 · Platform qualification
 
 - Add a [first-run walkthrough](README.md#quick-start), a [CLI reference](CLI.md) and [instructions for connected agents](AGENT_GUIDE.md).

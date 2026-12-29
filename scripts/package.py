@@ -32,7 +32,8 @@ def sources() -> dict[str, bytes]:
         files[name] = path.read_bytes()
     if "scripts/source-files.txt" not in files or files["scripts/source-files.txt"] != inventory.read_bytes():
         raise ValueError("Source inventory is missing or changed")
-    for pattern in ("crates/**/*.rs", "crates/**/Cargo.toml", ".github/workflows/*.yml", "scripts/*.py", "scripts/*.sh", "scripts/*.ps1"):
+    for pattern in ("crates/**/*.rs", "crates/**/Cargo.toml", ".github/workflows/*.yml", "scripts/*.py", "scripts/*.sh", "scripts/*.ps1",
+                    "viewer/**/*.py", "viewer/*.sh", "viewer/*.js", "viewer/*.css", "viewer/*.html", "viewer/*.example.json"):
         if any(path.relative_to(ROOT).as_posix() not in files for path in ROOT.glob(pattern)):
             raise ValueError("Review and update scripts/source-files.txt before packaging")
     return files
@@ -117,7 +118,7 @@ def binary(path: Path, target: str, expected: str) -> bytes:
 
 
 def file_mode(relative: str) -> int:
-    executable = relative in {"zeroagentmemory", "zeroagentmemory.exe", "scripts/debug.sh", "scripts/release.sh"}
+    executable = relative in {"zeroagentmemory", "zeroagentmemory.exe", "scripts/debug.sh", "scripts/release.sh", "viewer/dashboard.sh"}
     return stat.S_IFREG | (0o755 if executable else 0o644)
 
 
