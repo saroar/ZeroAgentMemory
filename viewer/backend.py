@@ -189,6 +189,20 @@ def private_mkdir(path: Path) -> None:
         local_free(sid_text)
 
 
+def create_data_home(path: Path) -> None:
+    """Create missing ancestors with the same ownership as the data folder."""
+    pending = []
+    while _lstat(path) is None:
+        if path.parent == path:
+            raise Problem(UNSAFE)
+        pending.append(path)
+        path = path.parent
+    for folder in reversed(pending):
+        private_mkdir(folder)
+        if _owned(folder, True) is None:
+            raise Problem(UNSAFE)
+
+
 def _subdirs(path: Path) -> list[Path]:
     """Visible, real, immediate subdirectories."""
     found = []
@@ -458,10 +472,11 @@ class Backend:
 
     def _make_folder(self, *parts: str) -> Path:
         path = self.home
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        for component in (None, *parts):
-            if component is not None:
-                path = path / component
+        create_data_home(path)
+        if _owned(path, True) is None:
+            raise Problem(UNSAFE)
+        for component in parts:
+            path = path / component
             if _owned(path, True) is None:
                 private_mkdir(path)
                 if _owned(path, True) is None:

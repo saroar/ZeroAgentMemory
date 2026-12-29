@@ -3,23 +3,21 @@ import http.client
 import json
 import os
 from pathlib import Path
-import tempfile
 import threading
 import time
 import unittest
 from unittest.mock import patch
 
 import dashboard
-from backend import Backend, Problem, UNSAFE, _explain
+from backend import Backend, Problem, UNSAFE, _explain, private_mkdir
+from test_support import access, scratch
 
 
 class ViewerTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        base = Path(temp.name).resolve()
+        base = self.enterContext(scratch("v-"))
         self.home = base / "private"
-        self.home.mkdir(mode=0o700)
+        private_mkdir(self.home)
         self.root = base / "Developer"
         for name in ("ZeroAgentMemory", "Other folder/child/.git"):
             (self.root / name).mkdir(parents=True)
@@ -32,6 +30,15 @@ class ViewerTests(unittest.TestCase):
 
     def call(self, op, **args):
         return self.b.call({"op":op, "key":self.key, **args})
+
+    @unittest.skipUnless(os.name == "nt", "Windows access lists")
+    def test_new_windows_folders_have_explicit_owner(self):
+        for path in (self.home, self.b._make_folder("backups")):
+            info = access(path)
+            self.assertEqual(info.owner, info.user)
+            self.assertTrue(info.protected)
+            self.assertEqual({rule.sid for rule in info.rules},
+                             {info.user, "S-1-5-18", "S-1-5-32-544"})
 
     def test_engine_creates_the_store_directory(self):
         target = self.b._target(self.key)

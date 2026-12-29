@@ -4,11 +4,11 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-import tempfile
 import unittest
 from unittest.mock import patch
 
-from backend import Backend, Problem
+from backend import Backend, Problem, private_mkdir
+from test_support import scratch
 from history_reader import read_sessions
 from history_import import identify
 
@@ -45,15 +45,13 @@ def fixture(h: Path, binary: Path) -> Backend:
     (sessions/('rollout-2025-'+B+'.jsonl')).write_text('\n'.join(
         json.dumps(dict(type=kind,payload=payload,timestamp=T)) for kind,payload in events)+'\n')
     private=h/'private'
-    private.mkdir(mode=0o700)
+    private_mkdir(private)
     return Backend(binary,private,dev,account=h)
 
 
 class TestImport(unittest.TestCase):
     def setUp(self):
-        tmp=tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.h=Path(tmp.name).resolve()
+        self.h=self.enterContext(scratch("v-"))
         self.b=fixture(self.h,Path(os.environ['ZAM_BINARY']))
         self.key=identify(self.b,str(self.h/'Developer/Demo')).key
 

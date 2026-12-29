@@ -125,3 +125,4 @@ viewer/test_client_hooks.py
 viewer/test_dashboard.py
 viewer/test_history.py
 viewer/test_setup.py
+viewer/test_support.py

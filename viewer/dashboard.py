@@ -16,7 +16,7 @@ import webbrowser
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from backend import Backend, Problem, private_mkdir
+from backend import Backend, Problem, create_data_home
 import setup_manager
 
 ASSETS = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -198,10 +198,8 @@ def main():
         parser.error("Use a private data directory.")
     if not args.show_config and (not args.config or args.apply):
         try:
-            args.home.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-            if not args.home.exists():
-                private_mkdir(args.home)
-        except OSError:
+            create_data_home(args.home)
+        except (Problem, OSError):
             parser.error("Cannot create the private application folder.")
     if args.home.exists() and os.name != 'nt' and (args.home.stat().st_uid != os.getuid() or args.home.stat().st_mode & 0o077):
         parser.error("Use a private --home directory owned by your account.")

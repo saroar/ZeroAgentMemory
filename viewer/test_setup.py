@@ -4,11 +4,11 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
-from backend import Backend, Problem
+from backend import Backend, Problem, private_mkdir
+from test_support import scratch
 import setup_manager as setup
 
 HERE = Path(__file__).resolve().parent
@@ -18,10 +18,8 @@ ANSWER = "Fixed the stale cache bug in the local index."
 
 class SetupTests(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.account = Path(temp.name).resolve() / "Home folder"
-        self.account.mkdir(mode=0o700)
+        self.account = self.enterContext(scratch("v-")) / "A B"
+        private_mkdir(self.account)
         env = patch.dict(os.environ, HOME=str(self.account), USERPROFILE=str(self.account),
                          LOCALAPPDATA=str(self.account / "AppData/Local"))
         env.start()
