@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add optional local Git checks for environment filenames and exclude sensitive paths from automated reviews.
+- Add optional local Git checks that block environment files before committing or pushing.
 - Add an optional local [dashboard and setup wizard](README.md#set-up-automatic-project-memory) with project discovery, a 3D graph, themes and reviewed local history imports.
 - Connect Codex and Claude Code using portable folder and client choices. Summaries are selective and conversation recording starts off.
 - Include the dashboard in the source inventory and exercise its synthetic tests in native checks.

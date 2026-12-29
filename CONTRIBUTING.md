@@ -24,8 +24,6 @@ The installer copies the reviewed script into the clone’s Git hooks. It leaves
 
 These checks apply to this clone. Other clones, web edits and bypassed hooks can still publish files. Never put secrets in other files, commit messages, issues, review comments or CI logs. If a credential reaches GitHub, revoke it immediately and follow [SECURITY.md](SECURITY.md).
 
-[CodeRabbit settings](.coderabbit.yaml) exclude environment files, private storage and common key files from review, disable review caching and limit shared context. A GitHub app can still access committed content in an authorized repository. Path filters do not grant file-level confidentiality.
-
 ## Run locally
 
 For Windows, follow the [native qualification guide](RELEASE.md#windows-qualification). On macOS or Linux, use a host with a local filesystem that supports access list checks, rustup, a C compiler for bundled SQLite and Python 3.11 or later for the operator probes and packaging checks. From the repository root, let rustup resolve the [pinned toolchain](rust-toolchain.toml) and fetch locked dependencies once with network access.
