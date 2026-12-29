@@ -1,7 +1,9 @@
+.coderabbit.yaml
 .gitattributes
 .github/ISSUE_TEMPLATE/bug_report.md
 .github/PULL_REQUEST_TEMPLATE.md
 .github/dependabot.yml
+.github/protect-env.sh
 .github/workflows/ci.yml
 .github/workflows/codeql.yml
 .gitignore
