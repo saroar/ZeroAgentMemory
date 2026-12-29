@@ -4,7 +4,7 @@
 
 [![Native checks](https://github.com/saroar/ZeroAgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/saroar/ZeroAgentMemory/actions/workflows/ci.yml) [![CodeQL](https://github.com/saroar/ZeroAgentMemory/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/saroar/ZeroAgentMemory/actions/workflows/codeql.yml)
 
-[Quick start](#quick-start) · [Connect an AI agent](#connect-an-ai-agent) · [CLI reference](CLI.md) · [Back up your data](OPERATIONS.md) · [Contribute](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Automatic setup](#set-up-automatic-project-memory) · [Connect an AI agent](#connect-an-ai-agent) · [CLI reference](CLI.md) · [Back up your data](OPERATIONS.md) · [Contribute](CONTRIBUTING.md)
 
 Imagine deciding how your app should save a transaction on Friday. On Monday, you open a different coding assistant. It can find the decision, read the reason, and check it against the current code. You choose what goes into memory and which agents can see it.
 
@@ -69,6 +69,44 @@ You should see **Commit durability** in the search results and `integrity checks
 
 The demo lives in temporary storage and may disappear after a restart. For a longer trial, choose a new absolute path outside your checkout and cloud-synced folders. Use a private parent directory and a separate store for each project. See [storage permissions](STORAGE.md#ownership-and-contention) and [common errors](OPERATIONS.md).
 
+## Set up automatic project memory
+
+Use the optional browser dashboard with Python 3.11 or newer. From the checkout, run the following after [building the CLI](#1-build-from-source). In an extracted package with the executable at its top level, omit `--binary` on first launch.
+
+```sh
+./viewer/dashboard.sh --binary "$binary" --setup
+```
+
+On Windows, you can also launch from PowerShell with a trusted executable on a private NTFS drive.
+
+```powershell
+py -3 -I -B -S .\viewer\dashboard.py --binary "C:\tools\zeroagentmemory.exe" --setup
+```
+
+1. **Choose a projects folder.** Enter `Developer` for `~/Developer` or a path such as `Work/Repos` inside your home folder. Each project has its own store. Both agents can use notes from that project.
+2. **Choose Codex, Claude Code, both or neither.** Review the settings files and click **Apply setup**. Setup backs up changed files privately and installs the selected hooks. Leave both unchecked for a dashboard without agent connections.
+3. **Restart the selected clients.** In Codex, use [`/hooks`](https://developers.openai.com/codex/hooks/) to review and trust the three commands. In [Claude Code](https://code.claude.com/docs/en/hooks), check `/hooks` and review any prompt. Setup leaves trust decisions to you.
+4. **Try a new session** inside a project folder. Ask the agent to explain a decision it implemented. Open **Projects → your project → Sessions** to see saved outcomes. The local filter can skip replies without a clear, safe outcome. A new session can receive recent notes from the same project.
+
+**Conversation recording starts off.** Connected agents can save short extracts from completed answers. To also store future prompts and final answers as local plaintext, use **Conversations → Enable recording** in one project or change the folder default in **Projects**. Importing past sessions is a separate, reviewed action. Closing the dashboard stops its local server. The selected agents continue to run hooks during sessions.
+
+Reopen with `./viewer/dashboard.sh` or `py -3 -I -B -S .\viewer\dashboard.py`. Go to **Projects → Set up agents** to disconnect an agent without deleting its data. See the [dashboard guide](viewer/README.md) for private storage locations, troubleshooting, history import and the 3D graph.
+
+### Reuse setup on another computer
+
+Start with [setup.example.json](viewer/setup.example.json) or export your choices with `./viewer/dashboard.sh --show-config`. Only the folder name and client choices travel with the file. Check the folder name before sharing it. Conversation consent, trust, messages and machine-specific commands stay local.
+
+```json
+{"version": 1, "projects": "Developer", "clients": ["codex", "claude"]}
+```
+
+```sh
+./viewer/dashboard.sh --config ./viewer/setup.example.json
+./viewer/dashboard.sh --config ./viewer/setup.example.json --binary "$binary" --apply
+```
+
+The first command previews choices. The second applies them. Use `"clients": []` to remove managed hooks. If recording is already enabled, review the warning in the wizard or explicitly pass `--keep-recording` with `--apply`. Changing folders switches the folder default off. Individual project preferences remain in place.
+
 ## Connect an AI agent
 
 1. Copy the executable and store paths printed in step 3 into the [MCP setup for Claude Code, Codex or a compatible client](MCP.md). Keep workspace `demo` and project `notes`. Give each client its own agent label.
@@ -83,7 +121,7 @@ The answer should mention full synchronization, author `operator` and revision `
 
 ## What stays private
 
-The repository is public. **Your memory database stays on your device.** ZeroAgentMemory saves explicit writes and does not watch chats, files or terminals. It does not sync your records to GitHub. An AI client may send retrieved text to its own model provider.
+The repository is public. **Your memory database stays on your device.** The CLI and MCP server save explicit writes. Optional hooks can save project summaries automatically. Full conversations require a separate choice. It does not sync your records to GitHub. An AI client may send retrieved text to its own model provider.
 
 Treat the database, backups and exports as plaintext. Keep them out of Git. Avoid secrets and personal information. A local process with access to the files can read them directly. Read [privacy and retention](PRIVACY.md) before connecting a client. Report suspected vulnerabilities through [the private security channel](SECURITY.md).
 

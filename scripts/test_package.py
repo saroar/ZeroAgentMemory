@@ -73,6 +73,7 @@ class Packaging(unittest.TestCase):
                             if stat.S_IMODE(entry.external_attr >> 16) & 0o111}
                 self.assertEqual(runnable, {"ZeroAgentMemory/scripts/debug.sh",
                                             "ZeroAgentMemory/scripts/release.sh",
+                                            "ZeroAgentMemory/viewer/dashboard.sh",
                                             "ZeroAgentMemory/zeroagentmemory"})
 
 

@@ -12,6 +12,18 @@ Good first contributions include the following.
 - Test a documented CLI example against a temporary store. Keep private paths and synthetic data out of the report.
 - Repeat a [benchmark](BENCHMARKS.md) on another Unix machine. Include the environment, command, digest and failures alongside the successful measurements.
 
+## Keep environment files out of public reviews
+
+Keep credentials outside the checkout. The repository ignores common environment filenames, including `.env`, `.env.local`, `service.env` and `.envrc`. To add a second check in a local clone, inspect the [guard](.github/protect-env.sh) and run this command from the repository root in Bash or Git Bash.
+
+```sh
+bash .github/protect-env.sh install
+```
+
+The installer copies the reviewed script into the clone’s Git hooks. It leaves existing hooks and custom hook paths alone. If you already manage hooks, call `bash .github/protect-env.sh pre-commit` with the staged index and `bash .github/protect-env.sh pre-push` with the original push input. Propagate a failing exit status. Both checks use filenames only. A push checks every reachable commit, even if a later commit deleted the file.
+
+These checks apply to this clone. Other clones, web edits and bypassed hooks can still publish files. Never put secrets in other files, commit messages, issues, review comments or CI logs. If a credential reaches GitHub, revoke it immediately and follow [SECURITY.md](SECURITY.md).
+
 ## Run locally
 
 For Windows, follow the [native qualification guide](RELEASE.md#windows-qualification). On macOS or Linux, use a host with a local filesystem that supports access list checks, rustup, a C compiler for bundled SQLite and Python 3.11 or later for the operator probes and packaging checks. From the repository root, let rustup resolve the [pinned toolchain](rust-toolchain.toml) and fetch locked dependencies once with network access.

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ZeroAgentMemory</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/graph.js"></script>
+  <script defer src="/setup.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div id="shell">
+    <aside id="rail">
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2.1">
+            <ellipse cx="18" cy="18" rx="8.4" ry="15.7" transform="rotate(42 18 18)"/>
+            <ellipse cx="18" cy="18" rx="8.4" ry="15.7" transform="rotate(-42 18 18)"/>
+          </g><circle cx="18" cy="18" r="3.6" fill="currentColor"/>
+        </svg>
+        <span>ZeroAgent<span>Memory</span></span>
+      </div>
+      <button id="switch" class="switch" aria-label="Switch project" data-do="projects"></button>
+      <nav id="nav" aria-label="Workspace"></nav>
+      <section id="recent" aria-label="Recent activity"></section>
+      <div class="rail-foot">
+        <div id="appearance"></div>
+        <button data-do="settings" data-icon="settings">Settings</button>
+        <button data-do="quit" data-icon="power">Quit dashboard</button>
+        <div id="connection"><i class="live"></i> Local connection</div>
+      </div>
+    </aside>
+    <div id="workspace">
+      <header id="bar">
+        <button id="menu" class="icon" data-icon="menu" data-do="menu" aria-label="Menu"></button>
+        <div id="crumb"></div>
+        <form id="searchbar" role="search">
+          <span data-icon="search"></span>
+          <input type="search" aria-label="Search project memories" placeholder="Search memories…" maxlength="300" autocomplete="off" spellcheck="false">
+          <kbd>⌘ K</kbd>
+        </form>
+        <button class="icon" data-icon="refresh" data-do="refresh" title="Refresh" aria-label="Refresh"></button>
+        <button class="primary" data-icon="plus" data-do="new" id="new" aria-label="New memory"><span>New memory</span></button>
+      </header>
+      <div id="body">
+        <main id="view"><div class="empty">Opening local projects…</div></main>
+        <aside id="inspector" hidden aria-label="Memory details"></aside>
+      </div>
+    </div>
+    <div id="scrim" data-do="close-menu"></div>
+  </div>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Enable JavaScript to view local memories.</noscript>
+</body>
+</html>

@@ -3,8 +3,10 @@
 
 # Private runtime files
 /.zeroagentmemory/
-.env
-.env.*
+*.[eE][nN][vV]
+*.[eE][nN][vV].*
+*.[eE][nN][vV][rR][cC]
+*.[eE][nN][vV][rR][cC].*
 *.db
 *.db-*
 *.sqlite
@@ -14,3 +16,7 @@
 *.log
 
 .DS_Store
+
+# Python viewer caches
+__pycache__/
+*.py[cod]

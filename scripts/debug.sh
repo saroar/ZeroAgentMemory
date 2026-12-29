@@ -109,6 +109,7 @@ case "$mode" in
     ;;
   check)
     "${python[@]}" -B scripts/test_package.py >&2
+    ZAM_BINARY="$binary" "${python[@]}" -I -B -S -m unittest discover -s viewer >&2
     for probe in properties recovery permissions; do
       "${python[@]}" -B "scripts/$probe.py" --binary "$binary" ${deny_network:+"$deny_network"} >&2
     done
